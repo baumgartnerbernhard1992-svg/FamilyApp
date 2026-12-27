@@ -506,6 +506,7 @@
     let state = loadState();
     let filters = { search: '', type: 'ALL', priority: 'ALL' };
     let draggedTicketId = null;
+    let _lastCloudWrite = 0;
 
     function loadState() {
       try {
@@ -519,6 +520,14 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) { console.warn('Could not save state', e); }
+
+      if (window.cloudBoard && typeof window.cloudBoard.save === 'function') {
+        _lastCloudWrite = Date.now();
+        window.cloudBoard.save(state).catch(err => {
+          console.warn('Cloud save failed:', err);
+          showToast('Cloud sync failed');
+        });
+      }
     }
 
     /* =========================================================================
@@ -1200,8 +1209,36 @@
       showToast('Sample data restored');
     }
 
+    function startCloudSyncWhenReady() {
+      if (!window.cloudBoard || typeof window.cloudBoard.subscribe !== 'function') {
+        setTimeout(startCloudSyncWhenReady, 150);
+        return;
+      }
+      window.cloudBoard.subscribe((remote) => {
+        if (!remote || !Array.isArray(remote.tickets)) return;
+        // Skip echo of our own just-sent write
+        if (remote.updatedAt && remote.updatedAt <= _lastCloudWrite + 300) return;
+
+        // Keep each phone's own active profile & view preference local
+        const localActiveUser = state.activeUserId;
+        const localView = state.currentView;
+
+        state = {
+          ...state,
+          ...remote,
+          activeUserId: localActiveUser || remote.activeUserId,
+          currentView: localView || remote.currentView
+        };
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+        renderAll();
+      });
+    }
+
     // Boot
     renderAll();
+    startCloudSyncWhenReady();
   </script>
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
