@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="FamilyBoard" />
+  <title>FamilyBoard — Family Task & Project Tracker</title>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom subtle scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Smooth drag & drop visual feedback */
+    .drag-over {
+      background-color: #eef2ff !important;
+      border-color: #818cf8 !important;
+      box-shadow: inset 0 0 0 2px #818cf8;
+    }
+    .dragging {
+      opacity: 0.5;
+      transform: rotate(1deg) scale(0.98);
+    }
+
+    /* Hide scrollbar for mobile horizontal board snap */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    /* Tap highlight removal for native app feel on Android */
+    * { -webkit-tap-highlight-color: transparent; }
+    body { overscroll-behavior-y: contain; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-6 py-2.5">
+    <div class="max-w-[1600px] mx-auto flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 leading-none truncate">FamilyBoard</h1>
+          <p class="text-[11px] text-slate-500 font-medium hidden sm:block mt-0.5">Home tasks, epics &amp; dependencies</p>
+        </div>
+      </div>
+
+      <!-- Desktop Navigation Switcher -->
+      <nav class="hidden md:flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+        <button id="nav-board-desktop" onclick="switchView('board')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">
+          Board
+        </button>
+        <button id="nav-backlog-desktop" onclick="switchView('backlog')" class="px-4 py-1.5 rounded-lg text-sm font-semibold transition-all">
+          Backlog
+        </button>
+      </nav>
+
+      <!-- Right Controls: Profile Switcher + Settings + New Ticket -->
+      <div class="flex items-center gap-1.5 sm:gap-2.5">
+        <!-- Simple Profile Switcher -->
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-full border border-slate-200" id="profile-switcher">
+          <!-- Rendered via JS -->
+        </div>
+
+        <!-- Settings Button -->
+        <button onclick="openSettingsModal()" title="Manage Profiles" class="p-2 rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+
+        <!-- Desktop New Ticket Button -->
+        <button onclick="openTicketModal()" class="hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-sm font-semibold shadow-sm transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          New Ticket
+        </button>
+      </div>
+    </div>
+
+    <!-- Search & Filter Bar -->
+    <div class="max-w-[1600px] mx-auto mt-2.5 flex flex-wrap items-center gap-2">
+      <div class="relative flex-1 min-w-[160px] max-w-md">
+        <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Search tickets, ID (e.g. FAM-1)..."
+          oninput="setFilter('search', this.value)"
+          class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-100 focus:bg-white border border-slate-200 focus:border-indigo-400 rounded-xl outline-none transition-colors"
+        />
+      </div>
+
+      <select id="filter-type" onchange="setFilter('type', this.value)" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium bg-slate-100 border border-slate-200 rounded-xl outline-none focus:border-indigo-400">
+        <option value="ALL">All Types</option>
+        <option value="Epic">Epics</option>
+        <option value="Task">Tasks</option>
+        <option value="Subtask">Subtasks</option>
+      </select>
+
+      <select id="filter-priority" onchange="setFilter('priority', this.value)" class="px-2.5 py-1.5 text-xs sm:text-sm font-medium bg-slate-100 border border-slate-200 rounded-xl outline-none focus:border-indigo-400">
+        <option value="ALL">All Priorities</option>
+        <option value="Urgent">Urgent</option>
+        <option value="High">High</option>
+        <option value="Medium">Medium</option>
+        <option value="Low">Low</option>
+      </select>
+
+      <!-- Active Assignee Legend (Never hides others by default) -->
+      <div id="color-legend" class="hidden lg:flex items-center gap-2 ml-auto text-xs font-medium text-slate-500">
+        <!-- Rendered via JS -->
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main class="flex-1 w-full max-w-[1600px] mx-auto px-3 sm:px-6 pt-4 pb-24 md:pb-8">
+    <!-- KANBAN BOARD VIEW -->
+    <section id="view-board" class="h-full">
+      <div id="board-columns" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4 items-start">
+        <!-- Rendered via JS -->
+      </div>
+    </section>
+
+    <!-- BACKLOG VIEW -->
+    <section id="view-backlog" class="hidden max-w-5xl mx-auto">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">Backlog</h2>
+          <p class="text-xs text-slate-500">Grouped by Epics — expand to view Tasks &amp; Subtasks</p>
+        </div>
+        <button onclick="openTicketModal({ type: 'Epic' })" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-100 hover:bg-violet-200 text-violet-800 text-xs sm:text-sm font-semibold transition-colors">
+          + New Epic
+        </button>
+      </div>
+      <div id="backlog-container" class="space-y-3">
+        <!-- Rendered via JS -->
+      </div>
+    </section>
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
+    <button id="nav-board-mobile" onclick="switchView('board')" class="flex flex-col items-center gap-0.5 px-4 py-1 rounded-xl text-xs font-semibold transition-colors">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7" />
+      </svg>
+      Board
+    </button>
+
+    <button onclick="openTicketModal()" class="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-indigo-600 active:scale-95 text-white text-sm font-bold shadow-lg shadow-indigo-600/30 transition-transform -mt-4">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+      </svg>
+      New
+    </button>
+
+    <button id="nav-backlog-mobile" onclick="switchView('backlog')" class="flex flex-col items-center gap-0.5 px-4 py-1 rounded-xl text-xs font-semibold transition-colors">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+      </svg>
+      Backlog
+    </button>
+  </nav>
+
+  <!-- CREATE / EDIT TICKET MODAL -->
+  <div id="ticket-modal" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-sm p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl max-h-[92vh] rounded-t-3xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
+        <div class="flex items-center gap-2.5">
+          <span id="modal-ticket-id" class="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 text-xs font-bold tracking-wide">NEW</span>
+          <h3 id="modal-title" class="text-base sm:text-lg font-bold text-slate-900">Create Ticket</h3>
+        </div>
+        <button onclick="closeTicketModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <form id="ticket-form" onsubmit="saveTicket(event)" class="p-5 overflow-y-auto space-y-4 flex-1">
+        <input type="hidden" id="field-id" />
+
+        <!-- Title -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Title *</label>
+          <input id="field-title" type="text" required placeholder="e.g., Buy grass seed & fertilizer"
+            class="w-full px-3.5 py-2.5 text-sm sm:text-base font-medium bg-slate-50 focus:bg-white border border-slate-300 focus:border-indigo-500 rounded-xl outline-none" />
+        </div>
+
+        <!-- Type, Status, Assignee Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Type</label>
+            <select id="field-type" onchange="updateParentOptions()" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500">
+              <option value="Epic">🟣 Epic</option>
+              <option value="Task">🔵 Task</option>
+              <option value="Subtask">🟢 Subtask</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Status</label>
+            <select id="field-status" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500">
+              <option value="To Do">To Do</option>
+              <option value="In Progress">In Progress</option>
+              <option value="In Review">In Review</option>
+              <option value="Done">Done</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Assignee</label>
+            <select id="field-assignee" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500">
+              <!-- Rendered via JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Priority, Due Date, Parent Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Priority</label>
+            <select id="field-priority" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500">
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+              <option value="Urgent">Urgent</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Due Date</label>
+            <input id="field-due" type="date" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+          </div>
+          <div id="parent-field-wrapper">
+            <label id="parent-field-label" class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Parent Epic</label>
+            <select id="field-parent" class="w-full px-3 py-2 text-sm font-medium bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500">
+              <!-- Rendered via JS -->
+            </select>
+          </div>
+        </div>
+
+        <!-- Description -->
+        <div>
+          <label class="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Description</label>
+          <textarea id="field-desc" rows="3" placeholder="Add notes, links, or shopping items..."
+            class="w-full px-3.5 py-2 text-sm bg-slate-50 focus:bg-white border border-slate-300 focus:border-indigo-500 rounded-xl outline-none resize-y"></textarea>
+        </div>
+
+        <!-- Subtasks Checklist (only shown when editing a Task) -->
+        <div id="subtasks-section" class="hidden border border-slate-200 rounded-2xl p-3.5 bg-slate-50/70">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Subtasks</h4>
+            <span id="subtask-progress" class="text-[11px] font-semibold text-slate-500">0/0 done</span>
+          </div>
+          <div id="subtasks-list" class="space-y-1.5 mb-2.5"></div>
+          <div class="flex gap-2">
+            <input id="quick-subtask-input" type="text" placeholder="Add a quick subtask..."
+              class="flex-1 px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-xl outline-none focus:border-indigo-500"
+              onkeydown="if(event.key==='Enter'){event.preventDefault();addQuickSubtask();}" />
+            <button type="button" onclick="addQuickSubtask()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
+              Add
+            </button>
+          </div>
+        </div>
+
+        <!-- Dependencies / Ticket Linking (only shown when editing an existing ticket) -->
+        <div id="dependencies-section" class="hidden border border-slate-200 rounded-2xl p-3.5 bg-slate-50/70">
+          <h4 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Dependencies &amp; Links</h4>
+          <div id="dependencies-list" class="space-y-1.5 mb-3"></div>
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <select id="link-relation" class="px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-300 rounded-xl outline-none">
+              <option value="blockedBy">Is blocked by</option>
+              <option value="blocks">Blocks</option>
+            </select>
+            <select id="link-target" class="flex-1 min-w-[140px] px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-xl outline-none">
+              <!-- Rendered via JS -->
+            </select>
+            <button type="button" onclick="addDependencyLink()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              Link
+            </button>
+          </div>
+        </div>
+
+        <!-- Footer Actions -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button id="delete-ticket-btn" type="button" onclick="deleteCurrentTicket()" class="hidden px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-semibold transition-colors">
+            Delete Ticket
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="closeTicketModal()" class="px-4 py-2 rounded-xl text-slate-600 hover:bg-slate-100 text-sm font-semibold">
+              Cancel
+            </button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm">
+              Save Ticket
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- SETTINGS / PROFILES MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 class="text-base font-bold text-slate-900">Family Profiles</h3>
+        <button onclick="closeSettingsModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-500">Rename family members or add another person. Each member gets a distinct color on the board.</p>
+        <div id="settings-profiles-list" class="space-y-2.5"></div>
+        <div class="flex gap-2 pt-2 border-t border-slate-100">
+          <input id="new-profile-name" type="text" placeholder="Add member (e.g., Mia)" class="flex-1 px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl outline-none focus:border-indigo-500" />
+          <button onclick="addProfile()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold">Add</button>
+        </div>
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+          <button onclick="resetDemoData()" class="text-xs font-semibold text-rose-600 hover:underline">Reset sample data</button>
+          <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-bold">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-slate-900 text-white text-xs font-semibold shadow-lg transition-all"></div>
+
+  <script>
+    /* =========================================================================
+     * STATE & STORAGE
+     * ========================================================================= */
+    const STORAGE_KEY = 'familyboard_v1_data';
+    const STATUSES = ['To Do', 'In Progress', 'In Review', 'Done'];
+    const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
+
+    const COLOR_PALETTE = [
+      { key: 'blue',   hex: '#2563eb', soft: 'bg-blue-50 text-blue-700 border-blue-200', border: 'border-l-blue-500', avatar: 'bg-blue-600 text-white' },
+      { key: 'rose',   hex: '#e11d48', soft: 'bg-rose-50 text-rose-700 border-rose-200', border: 'border-l-rose-500', avatar: 'bg-rose-500 text-white' },
+      { key: 'emerald',hex: '#059669', soft: 'bg-emerald-50 text-emerald-700 border-emerald-200', border: 'border-l-emerald-500', avatar: 'bg-emerald-600 text-white' },
+      { key: 'amber',  hex: '#d97706', soft: 'bg-amber-50 text-amber-700 border-amber-200', border: 'border-l-amber-500', avatar: 'bg-amber-500 text-white' },
+      { key: 'violet', hex: '#7c3aed', soft: 'bg-violet-50 text-violet-700 border-violet-200', border: 'border-l-violet-500', avatar: 'bg-violet-600 text-white' },
+    ];
+
+    function offsetDate(days) {
+      const d = new Date();
+      d.setDate(d.getDate() + days);
+      return d.toISOString().split('T')[0];
+    }
+
+    function createSeedData() {
+      return {
+        nextNum: 9,
+        currentView: 'board',
+        activeUserId: 'u1',
+        collapsedEpics: {},
+        users: [
+          { id: 'u1', name: 'Alex', color: 'blue' },
+          { id: 'u2', name: 'Sam',  color: 'rose' }
+        ],
+        tickets: [
+          {
+            id: 'FAM-1',
+            type: 'Epic',
+            title: 'Weekend Yard Cleanup',
+            description: 'Get the patio, lawn, and flower beds ready before Sunday BBQ.',
+            status: 'In Progress',
+            assigneeId: 'u1',
+            priority: 'High',
+            dueDate: offsetDate(4),
+            parentId: null,
+            blockedBy: [],
+            blocks: []
+          },
+          {
+            id: 'FAM-2',
+            type: 'Task',
+            title: 'Buy grass seed & fertilizer',
+            description: 'Check the garden center on the way home for shade-tolerant seed.',
+            status: 'To Do',
+            assigneeId: 'u2',
+            priority: 'High',
+            dueDate: offsetDate(-1), // Overdue example
+            parentId: 'FAM-1',
+            blockedBy: [],
+            blocks: ['FAM-3']
+          },
+          {
+            id: 'FAM-3',
+            type: 'Task',
+            title: 'Mow lawn & reseed patchy spots',
+            description: 'Wait until Sam picks up the seed bag before starting the back corner.',
+            status: 'To Do',
+            assigneeId: 'u1',
+            priority: 'Medium',
+            dueDate: offsetDate(2),
+            parentId: 'FAM-1',
+            blockedBy: ['FAM-2'], // Blocked by incomplete FAM-2
+            blocks: []
+          },
+          {
+            id: 'FAM-4',
+            type: 'Subtask',
+            title: 'Fuel up the lawnmower',
+            description: '',
+            status: 'Done',
+            assigneeId: 'u1',
+            priority: 'Low',
+            dueDate: offsetDate(1),
+            parentId: 'FAM-3',
+            blockedBy: [],
+            blocks: []
+          },
+          {
+            id: 'FAM-5',
+            type: 'Subtask',
+            title: 'Rake leaves near the fence',
+            description: '',
+            status: 'To Do',
+            assigneeId: 'u2',
+            priority: 'Low',
+            dueDate: offsetDate(2),
+            parentId: 'FAM-3',
+            blockedBy: [],
+            blocks: []
+          },
+          {
+            id: 'FAM-6',
+            type: 'Epic',
+            title: 'Spring Trip Planning',
+            description: 'Organize flights, hotel, and packing list for the long weekend.',
+            status: 'To Do',
+            assigneeId: 'u2',
+            priority: 'Medium',
+            dueDate: offsetDate(14),
+            parentId: null,
+            blockedBy: [],
+            blocks: []
+          },
+          {
+            id: 'FAM-7',
+            type: 'Task',
+            title: 'Compare hotel options near the park',
+            description: 'Look for family rooms with breakfast included.',
+            status: 'In Review',
+            assigneeId: 'u2',
+            priority: 'Medium',
+            dueDate: offsetDate(6),
+            parentId: 'FAM-6',
+            blockedBy: [],
+            blocks: []
+          },
+          {
+            id: 'FAM-8',
+            type: 'Task',
+            title: 'Schedule car service',
+            description: 'Oil change and tire pressure check.',
+            status: 'Done',
+            assigneeId: 'u1',
+            priority: 'Urgent',
+            dueDate: offsetDate(-2),
+            parentId: null,
+            blockedBy: [],
+            blocks: []
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let filters = { search: '', type: 'ALL', priority: 'ALL' };
+    let draggedTicketId = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) { console.warn('Could not load state', e); }
+      return createSeedData();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) { console.warn('Could not save state', e); }
+    }
+
+    /* =========================================================================
+     * HELPERS
+     * ========================================================================= */
+    function getUser(id) {
+      return state.users.find(u => u.id === id) || state.users[0];
+    }
+
+    function getUserColor(user) {
+      return COLOR_PALETTE.find(c => c.key === (user?.color)) || COLOR_PALETTE[0];
+    }
+
+    function getTicket(id) {
+      return state.tickets.find(t => t.id === id);
+    }
+
+    function isTicketBlocked(ticket) {
+      const blockers = (ticket.blockedBy || []).map(getTicket).filter(Boolean);
+      return blockers.some(b => b.status !== 'Done');
+    }
+
+    function getPriorityStyle(p) {
+      switch (p) {
+        case 'Urgent': return 'bg-red-100 text-red-700 border-red-200';
+        case 'High':   return 'bg-orange-100 text-orange-700 border-orange-200';
+        case 'Medium': return 'bg-amber-50 text-amber-700 border-amber-200';
+        default:       return 'bg-slate-100 text-slate-600 border-slate-200';
+      }
+    }
+
+    function getTypeBadge(type) {
+      if (type === 'Epic') return { label: 'Epic', cls: 'bg-violet-100 text-violet-700', icon: '⚡' };
+      if (type === 'Subtask') return { label: 'Subtask', cls: 'bg-emerald-100 text-emerald-700', icon: '↳' };
+      return { label: 'Task', cls: 'bg-sky-100 text-sky-700', icon: '✓' };
+    }
+
+    function formatDueDate(dateStr, status) {
+      if (!dateStr) return null;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const due = new Date(dateStr + 'T00:00:00');
+      const diffDays = Math.round((due - today) / 86400000);
+      const label = due.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      const isDone = status === 'Done';
+      if (!isDone && diffDays < 0) return { label: `${label} · Overdue`, cls: 'text-red-600 bg-red-50 border-red-200 font-bold' };
+      if (!isDone && diffDays === 0) return { label: `${label} · Today`, cls: 'text-amber-700 bg-amber-50 border-amber-200 font-bold' };
+      if (!isDone && diffDays === 1) return { label: `${label} · Tomorrow`, cls: 'text-amber-700 bg-amber-50 border-amber-200' };
+      return { label, cls: 'text-slate-500 bg-slate-50 border-slate-200' };
+    }
+
+    function matchesFilters(ticket) {
+      const q = filters.search.trim().toLowerCase();
+      if (q) {
+        const hay = `${ticket.id} ${ticket.title} ${ticket.description || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      if (filters.type !== 'ALL' && ticket.type !== filters.type) return false;
+      if (filters.priority !== 'ALL' && ticket.priority !== filters.priority) return false;
+      return true;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    /* =========================================================================
+     * RENDERING
+     * ========================================================================= */
+    function renderAll() {
+      renderHeader();
+      renderViewToggle();
+      if (state.currentView === 'board') renderBoard();
+      else renderBacklog();
+    }
+
+    function renderHeader() {
+      const switcher = document.getElementById('profile-switcher');
+      switcher.innerHTML = state.users.map(u => {
+        const c = getUserColor(u);
+        const active = u.id === state.activeUserId;
+        return `
+          <button onclick="setActiveUser('${u.id}')" title="Active profile: ${escapeHtml(u.name)}"
+            class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold transition-all ${active ? `${c.avatar} shadow-sm` : 'text-slate-600 hover:bg-slate-200'}">
+            <span class="w-2 h-2 rounded-full ${active ? 'bg-white' : ''}" style="${active ? '' : `background:${c.hex}`}"></span>
+            <span class="hidden sm:inline">${escapeHtml(u.name)}</span>
+            <span class="sm:hidden">${escapeHtml(u.name.charAt(0).toUpperCase())}</span>
+          </button>
+        `;
+      }).join('');
+
+      const legend = document.getElementById('color-legend');
+      legend.innerHTML = `<span class="text-slate-400">Colors:</span>` + state.users.map(u => {
+        const c = getUserColor(u);
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border ${c.soft}">
+          <span class="w-2 h-2 rounded-full" style="background:${c.hex}"></span>${escapeHtml(u.name)}
+        </span>`;
+      }).join('');
+    }
+
+    function renderViewToggle() {
+      const isBoard = state.currentView === 'board';
+      document.getElementById('view-board').classList.toggle('hidden', !isBoard);
+      document.getElementById('view-backlog').classList.toggle('hidden', isBoard);
+
+      const dBoard = document.getElementById('nav-board-desktop');
+      const dBacklog = document.getElementById('nav-backlog-desktop');
+      dBoard.className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${isBoard ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+      dBacklog.className = `px-4 py-1.5 rounded-lg text-sm font-semibold transition-all ${!isBoard ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`;
+
+      const mBoard = document.getElementById('nav-board-mobile');
+      const mBacklog = document.getElementById('nav-backlog-mobile');
+      mBoard.className = `flex flex-col items-center gap-0.5 px-4 py-1 rounded-xl text-xs font-semibold ${isBoard ? 'text-indigo-600' : 'text-slate-400'}`;
+      mBacklog.className = `flex flex-col items-center gap-0.5 px-4 py-1 rounded-xl text-xs font-semibold ${!isBoard ? 'text-indigo-600' : 'text-slate-400'}`;
+    }
+
+    function renderBoard() {
+      const container = document.getElementById('board-columns');
+      const statusAccent = {
+        'To Do': 'bg-slate-400',
+        'In Progress': 'bg-blue-500',
+        'In Review': 'bg-amber-500',
+        'Done': 'bg-emerald-500'
+      };
+
+      container.innerHTML = STATUSES.map(status => {
+        const tickets = state.tickets.filter(t => t.status === status && matchesFilters(t));
+        return `
+          <div class="bg-slate-100/80 border border-slate-200/80 rounded-2xl p-2.5 flex flex-col min-h-[160px] transition-colors"
+               ondragover="onDragOver(event)"
+               ondragleave="onDragLeave(event)"
+               ondrop="onDrop(event, '${status}')">
+            <!-- Column Header -->
+            <div class="flex items-center justify-between px-1.5 py-1.5 mb-2">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full ${statusAccent[status]}"></span>
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">${status}</h3>
+                <span class="px-1.5 py-0.5 rounded-full bg-slate-200/80 text-slate-600 text-[11px] font-bold">${tickets.length}</span>
+              </div>
+              <button onclick="openTicketModal({ status: '${status}' })" title="Add to ${status}" class="p-1 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-white transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+              </button>
+            </div>
+
+            <!-- Cards Stack -->
+            <div class="space-y-2.5 flex-1">
+              ${tickets.length ? tickets.map(renderCard).join('') : `
+                <div class="border border-dashed border-slate-300 rounded-xl py-6 text-center text-xs text-slate-400 font-medium">
+                  No tickets
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderCard(t) {
+      const user = getUser(t.assigneeId);
+      const uColor = getUserColor(user);
+      const typeInfo = getTypeBadge(t.type);
+      const parent = t.parentId ? getTicket(t.parentId) : null;
+      const due = formatDueDate(t.dueDate, t.status);
+      const blocked = isTicketBlocked(t);
+      const subtasks = t.type === 'Task' ? state.tickets.filter(s => s.parentId === t.id && s.type === 'Subtask') : [];
+      const doneSubtasks = subtasks.filter(s => s.status === 'Done').length;
+
+      return `
+        <article draggable="true"
+                 ondragstart="onDragStart(event, '${t.id}')"
+                 ondragend="onDragEnd(event)"
+                 onclick="openTicketModal({ id: '${t.id}' })"
+                 class="group bg-white rounded-xl border border-slate-200 border-l-4 ${uColor.border} p-3 shadow-sm hover:shadow-md transition-all cursor-pointer active:scale-[0.99]">
+          <!-- Top Row: ID, Type, Assignee Avatar -->
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] font-bold text-slate-400">${t.id}</span>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold ${typeInfo.cls}">
+                ${typeInfo.icon} ${typeInfo.label}
+              </span>
+              ${blocked ? `<span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-700 border border-red-200" title="Blocked by incomplete dependency">⚠ Blocked</span>` : ''}
+            </div>
+            <span class="w-6 h-6 rounded-full ${uColor.avatar} text-[11px] font-bold flex items-center justify-center shrink-0 shadow-sm" title="Assigned to ${escapeHtml(user.name)}">
+              ${escapeHtml(user.name.charAt(0).toUpperCase())}
+            </span>
+          </div>
+
+          <!-- Title -->
+          <h4 class="text-sm font-semibold text-slate-800 leading-snug mb-2 group-hover:text-indigo-700 transition-colors">
+            ${escapeHtml(t.title)}
+          </h4>
+
+          <!-- Parent Epic / Task Badge -->
+          ${parent ? `
+            <div class="mb-2">
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold ${parent.type === 'Epic' ? 'bg-violet-50 text-violet-700 border border-violet-200' : 'bg-slate-100 text-slate-600 border border-slate-200'}">
+                ${parent.type === 'Epic' ? '⚡' : '↑'} ${escapeHtml(parent.title)}
+              </span>
+            </div>
+          ` : ''}
+
+          <!-- Bottom Meta Row -->
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${getPriorityStyle(t.priority)}">${t.priority}</span>
+              ${due ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] border ${due.cls}">${due.label}</span>` : ''}
+              ${subtasks.length ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">${doneSubtasks}/${subtasks.length} sub</span>` : ''}
+            </div>
+
+            <!-- Mobile / Quick Move Status Dropdown -->
+            <select onclick="event.stopPropagation()" onchange="moveTicketStatus('${t.id}', this.value)"
+                    title="Quick move status"
+                    class="md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 text-[10px] font-semibold bg-slate-100 border border-slate-200 rounded-lg px-1.5 py-0.5 outline-none transition-opacity">
+              ${STATUSES.map(s => `<option value="${s}" ${s === t.status ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderBacklog() {
+      const container = document.getElementById('backlog-container');
+      const epics = state.tickets.filter(t => t.type === 'Epic');
+      const sections = [
+        ...epics.map(epic => ({
+          key: epic.id,
+          epic,
+          tasks: state.tickets.filter(t => t.type === 'Task' && t.parentId === epic.id && matchesFilters(t))
+        })),
+        {
+          key: 'NO_EPIC',
+          epic: null,
+          tasks: state.tickets.filter(t => t.type === 'Task' && !t.parentId && matchesFilters(t))
+        }
+      ];
+
+      container.innerHTML = sections.map(sec => {
+        const isCollapsed = !!state.collapsedEpics[sec.key];
+        const title = sec.epic ? sec.epic.title : 'Unassigned / No Epic';
+        const epicUser = sec.epic ? getUser(sec.epic.assigneeId) : null;
+        const epicColor = epicUser ? getUserColor(epicUser) : null;
+
+        return `
+          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+            <!-- Epic Header -->
+            <div class="px-4 py-3 bg-slate-50/90 border-b border-slate-100 flex items-center justify-between gap-2">
+              <button onclick="toggleEpicCollapse('${sec.key}')" class="flex items-center gap-2.5 text-left min-w-0 flex-1">
+                <svg class="w-4 h-4 text-slate-400 shrink-0 transition-transform ${isCollapsed ? '-rotate-90' : ''}" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+                ${sec.epic ? `<span class="px-1.5 py-0.5 rounded-md bg-violet-100 text-violet-700 text-[10px] font-bold shrink-0">⚡ ${sec.epic.id}</span>` : ''}
+                <span class="font-bold text-sm text-slate-800 truncate">${escapeHtml(title)}</span>
+                <span class="text-xs font-semibold text-slate-400 shrink-0">(${sec.tasks.length})</span>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${sec.epic ? `
+                  <button onclick="openTicketModal({ id: '${sec.epic.id}' })" class="hidden sm:inline-flex px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-slate-200">Edit</button>
+                  <span class="w-5 h-5 rounded-full ${epicColor.avatar} text-[10px] font-bold flex items-center justify-center">${escapeHtml(epicUser.name.charAt(0))}</span>
+                ` : ''}
+                <button onclick="openTicketModal({ type: 'Task', parentId: ${sec.epic ? `'${sec.epic.id}'` : 'null'} })" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold">
+                  + Task
+                </button>
+              </div>
+            </div>
+
+            <!-- Tasks List -->
+            <div class="${isCollapsed ? 'hidden' : 'divide-y divide-slate-100'}">
+              ${sec.tasks.length ? sec.tasks.map(task => {
+                const u = getUser(task.assigneeId);
+                const uc = getUserColor(u);
+                const due = formatDueDate(task.dueDate, task.status);
+                const blocked = isTicketBlocked(task);
+                const subs = state.tickets.filter(s => s.type === 'Subtask' && s.parentId === task.id);
+
+                return `
+                  <div class="p-3 sm:px-4 hover:bg-slate-50/70 transition-colors">
+                    <div class="flex items-center justify-between gap-2 cursor-pointer" onclick="openTicketModal({ id: '${task.id}' })">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <span class="w-1.5 h-6 rounded-full shrink-0" style="background:${uc.hex}"></span>
+                        <span class="text-[11px] font-bold text-slate-400 shrink-0">${task.id}</span>
+                        <span class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(task.title)}</span>
+                        ${blocked ? `<span class="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-bold shrink-0">⚠ Blocked</span>` : ''}
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${due ? `<span class="hidden sm:inline px-1.5 py-0.5 rounded-md text-[10px] border ${due.cls}">${due.label}</span>` : ''}
+                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${getPriorityStyle(task.priority)}">${task.priority}</span>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-700">${task.status}</span>
+                        <span class="w-5 h-5 rounded-full ${uc.avatar} text-[10px] font-bold flex items-center justify-center">${escapeHtml(u.name.charAt(0))}</span>
+                      </div>
+                    </div>
+
+                    ${subs.length ? `
+                      <div class="mt-2 ml-5 space-y-1">
+                        ${subs.map(s => `
+                          <div class="flex items-center gap-2 text-xs text-slate-600">
+                            <input type="checkbox" ${s.status === 'Done' ? 'checked' : ''}
+                              onchange="toggleSubtaskDone('${s.id}', this.checked)"
+                              class="rounded text-indigo-600 focus:ring-indigo-500 cursor-pointer" />
+                            <button onclick="openTicketModal({ id: '${s.id}' })" class="hover:text-indigo-700 ${s.status === 'Done' ? 'line-through text-slate-400' : ''}">
+                              ${escapeHtml(s.title)}
+                            </button>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('') : `
+                <div class="px-4 py-5 text-center text-xs text-slate-400">No tasks in this section yet.</div>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+     * INTERACTIONS (Drag & Drop, Filters, Views)
+     * ========================================================================= */
+    function switchView(view) {
+      state.currentView = view;
+      saveState();
+      renderAll();
+    }
+
+    function setActiveUser(userId) {
+      state.activeUserId = userId;
+      saveState();
+      renderHeader();
+      showToast(`Active profile: ${getUser(userId).name}`);
+    }
+
+    function setFilter(key, val) {
+      filters[key] = val;
+      if (state.currentView === 'board') renderBoard();
+      else renderBacklog();
+    }
+
+    function toggleEpicCollapse(key) {
+      state.collapsedEpics[key] = !state.collapsedEpics[key];
+      saveState();
+      renderBacklog();
+    }
+
+    function moveTicketStatus(id, newStatus) {
+      const t = getTicket(id);
+      if (!t || t.status === newStatus) return;
+      t.status = newStatus;
+      saveState();
+      renderAll();
+      showToast(`${t.id} moved to ${newStatus}`);
+    }
+
+    function toggleSubtaskDone(id, checked) {
+      const t = getTicket(id);
+      if (!t) return;
+      t.status = checked ? 'Done' : 'To Do';
+      saveState();
+      renderAll();
+    }
+
+    function onDragStart(e, id) {
+      draggedTicketId = id;
+      e.dataTransfer.setData('text/plain', id);
+      setTimeout(() => e.target.classList.add('dragging'), 0);
+    }
+
+    function onDragEnd(e) {
+      e.target.classList.remove('dragging');
+      document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+    }
+
+    function onDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function onDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function onDrop(e, newStatus) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain') || draggedTicketId;
+      if (id) moveTicketStatus(id, newStatus);
+    }
+
+    /* =========================================================================
+     * TICKET MODAL
+     * ========================================================================= */
+    function openTicketModal(opts = {}) {
+      const modal = document.getElementById('ticket-modal');
+      const isEdit = !!opts.id;
+      const ticket = isEdit ? getTicket(opts.id) : null;
+
+      document.getElementById('modal-title').textContent = isEdit ? 'Edit Ticket' : 'Create Ticket';
+      document.getElementById('modal-ticket-id').textContent = isEdit ? ticket.id : `FAM-${state.nextNum}`;
+      document.getElementById('field-id').value = isEdit ? ticket.id : '';
+      document.getElementById('field-title').value = isEdit ? ticket.title : '';
+      document.getElementById('field-type').value = isEdit ? ticket.type : (opts.type || 'Task');
+      document.getElementById('field-status').value = isEdit ? ticket.status : (opts.status || 'To Do');
+      document.getElementById('field-priority').value = isEdit ? ticket.priority : 'Medium';
+      document.getElementById('field-due').value = isEdit ? (ticket.dueDate || '') : '';
+      document.getElementById('field-desc').value = isEdit ? (ticket.description || '') : '';
+
+      // Populate Assignees
+      const assigneeSel = document.getElementById('field-assignee');
+      assigneeSel.innerHTML = state.users.map(u => `<option value="${u.id}">${escapeHtml(u.name)}</option>`).join('');
+      assigneeSel.value = isEdit ? ticket.assigneeId : state.activeUserId;
+
+      // Parent options
+      updateParentOptions(isEdit ? ticket.parentId : (opts.parentId || ''));
+
+      // Show/Hide Delete button, Subtasks & Dependencies
+      document.getElementById('delete-ticket-btn').classList.toggle('hidden', !isEdit);
+
+      const showSubs = isEdit && ticket.type === 'Task';
+      document.getElementById('subtasks-section').classList.toggle('hidden', !showSubs);
+      if (showSubs) renderModalSubtasks(ticket.id);
+
+      document.getElementById('dependencies-section').classList.toggle('hidden', !isEdit);
+      if (isEdit) renderModalDependencies(ticket);
+
+      modal.classList.remove('hidden');
+      setTimeout(() => document.getElementById('field-title').focus(), 60);
+    }
+
+    function closeTicketModal() {
+      document.getElementById('ticket-modal').classList.add('hidden');
+    }
+
+    function updateParentOptions(selectedVal) {
+      const type = document.getElementById('field-type').value;
+      const wrapper = document.getElementById('parent-field-wrapper');
+      const label = document.getElementById('parent-field-label');
+      const sel = document.getElementById('field-parent');
+
+      if (type === 'Epic') {
+        wrapper.classList.add('opacity-40', 'pointer-events-none');
+        sel.innerHTML = '<option value="">None (Top-level Epic)</option>';
+        return;
+      }
+      wrapper.classList.remove('opacity-40', 'pointer-events-none');
+      const parentType = type === 'Task' ? 'Epic' : 'Task';
+      label.textContent = type === 'Task' ? 'Parent Epic' : 'Parent Task';
+      const candidates = state.tickets.filter(t => t.type === parentType);
+      sel.innerHTML = `<option value="">None</option>` + candidates.map(c =>
+        `<option value="${c.id}">${c.id} · ${escapeHtml(c.title)}</option>`
+      ).join('');
+      if (selectedVal) sel.value = selectedVal;
+    }
+
+    function saveTicket(e) {
+      e.preventDefault();
+      const id = document.getElementById('field-id').value;
+      const payload = {
+        type: document.getElementById('field-type').value,
+        title: document.getElementById('field-title').value.trim(),
+        status: document.getElementById('field-status').value,
+        assigneeId: document.getElementById('field-assignee').value,
+        priority: document.getElementById('field-priority').value,
+        dueDate: document.getElementById('field-due').value || null,
+        parentId: document.getElementById('field-parent').value || null,
+        description: document.getElementById('field-desc').value.trim()
+      };
+      if (payload.type === 'Epic') payload.parentId = null;
+
+      if (id) {
+        const existing = getTicket(id);
+        Object.assign(existing, payload);
+        showToast(`${id} updated`);
+      } else {
+        const newId = `FAM-${state.nextNum++}`;
+        state.tickets.push({
+          id: newId,
+          ...payload,
+          blockedBy: [],
+          blocks: []
+        });
+        showToast(`${newId} created`);
+      }
+
+      saveState();
+      closeTicketModal();
+      renderAll();
+    }
+
+    function deleteCurrentTicket() {
+      const id = document.getElementById('field-id').value;
+      if (!id) return;
+      state.tickets = state.tickets.filter(t => t.id !== id);
+      // Clean up references
+      state.tickets.forEach(t => {
+        if (t.parentId === id) t.parentId = null;
+        t.blockedBy = (t.blockedBy || []).filter(x => x !== id);
+        t.blocks = (t.blocks || []).filter(x => x !== id);
+      });
+      saveState();
+      closeTicketModal();
+      renderAll();
+      showToast(`${id} deleted`);
+    }
+
+    function renderModalSubtasks(parentId) {
+      const subs = state.tickets.filter(s => s.type === 'Subtask' && s.parentId === parentId);
+      const doneCount = subs.filter(s => s.status === 'Done').length;
+      document.getElementById('subtask-progress').textContent = `${doneCount}/${subs.length} done`;
+      document.getElementById('subtasks-list').innerHTML = subs.length ? subs.map(s => `
+        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5">
+          <label class="flex items-center gap-2 text-sm flex-1 cursor-pointer">
+            <input type="checkbox" ${s.status === 'Done' ? 'checked' : ''}
+              onchange="toggleSubtaskDone('${s.id}', this.checked); renderModalSubtasks('${parentId}');"
+              class="rounded text-indigo-600" />
+            <span class="${s.status === 'Done' ? 'line-through text-slate-400' : 'text-slate-700'}">${escapeHtml(s.title)}</span>
+          </label>
+          <button type="button" onclick="openTicketModal({ id: '${s.id}' })" class="text-[11px] font-semibold text-indigo-600 hover:underline">Open</button>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No subtasks yet.</p>`;
+    }
+
+    function addQuickSubtask() {
+      const parentId = document.getElementById('field-id').value;
+      const input = document.getElementById('quick-subtask-input');
+      const title = input.value.trim();
+      if (!parentId || !title) return;
+      const parent = getTicket(parentId);
+      state.tickets.push({
+        id: `FAM-${state.nextNum++}`,
+        type: 'Subtask',
+        title,
+        description: '',
+        status: 'To Do',
+        assigneeId: parent.assigneeId,
+        priority: 'Low',
+        dueDate: parent.dueDate || null,
+        parentId,
+        blockedBy: [],
+        blocks: []
+      });
+      input.value = '';
+      saveState();
+      renderModalSubtasks(parentId);
+      renderAll();
+    }
+
+    function renderModalDependencies(ticket) {
+      const blockedBy = (ticket.blockedBy || []).map(getTicket).filter(Boolean);
+      const blocks = (ticket.blocks || []).map(getTicket).filter(Boolean);
+
+      const items = [
+        ...blockedBy.map(t => ({ rel: 'blockedBy', label: 'Is blocked by', target: t })),
+        ...blocks.map(t => ({ rel: 'blocks', label: 'Blocks', target: t }))
+      ];
+
+      document.getElementById('dependencies-list').innerHTML = items.length ? items.map(({ rel, label, target }) => `
+        <div class="flex items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="font-bold px-1.5 py-0.5 rounded ${rel === 'blockedBy' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'} shrink-0">${label}</span>
+            <button type="button" onclick="openTicketModal({ id: '${target.id}' })" class="font-semibold text-indigo-600 hover:underline truncate">
+              ${target.id} · ${escapeHtml(target.title)}
+            </button>
+            <span class="text-[10px] font-bold text-slate-400 shrink-0">(${target.status})</span>
+          </div>
+          <button type="button" onclick="removeDependencyLink('${ticket.id}', '${rel}', '${target.id}')" class="text-slate-400 hover:text-rose-600 font-bold px-1">✕</button>
+        </div>
+      `).join('') : `<p class="text-xs text-slate-400">No linked tickets yet.</p>`;
+
+      const sel = document.getElementById('link-target');
+      const others = state.tickets.filter(t => t.id !== ticket.id);
+      sel.innerHTML = others.map(o => `<option value="${o.id}">${o.id} · ${escapeHtml(o.title)}</option>`).join('');
+    }
+
+    function addDependencyLink() {
+      const id = document.getElementById('field-id').value;
+      const rel = document.getElementById('link-relation').value;
+      const targetId = document.getElementById('link-target').value;
+      const t = getTicket(id);
+      const target = getTicket(targetId);
+      if (!t || !target) return;
+
+      t.blockedBy = t.blockedBy || [];
+      t.blocks = t.blocks || [];
+      target.blockedBy = target.blockedBy || [];
+      target.blocks = target.blocks || [];
+
+      if (rel === 'blockedBy') {
+        if (!t.blockedBy.includes(targetId)) t.blockedBy.push(targetId);
+        if (!target.blocks.includes(id)) target.blocks.push(id);
+      } else {
+        if (!t.blocks.includes(targetId)) t.blocks.push(targetId);
+        if (!target.blockedBy.includes(id)) target.blockedBy.push(id);
+      }
+      saveState();
+      renderModalDependencies(t);
+      renderAll();
+      showToast('Dependency linked');
+    }
+
+    function removeDependencyLink(id, rel, targetId) {
+      const t = getTicket(id);
+      const target = getTicket(targetId);
+      if (!t || !target) return;
+      if (rel === 'blockedBy') {
+        t.blockedBy = (t.blockedBy || []).filter(x => x !== targetId);
+        target.blocks = (target.blocks || []).filter(x => x !== id);
+      } else {
+        t.blocks = (t.blocks || []).filter(x => x !== targetId);
+        target.blockedBy = (target.blockedBy || []).filter(x => x !== id);
+      }
+      saveState();
+      renderModalDependencies(t);
+      renderAll();
+    }
+
+    /* =========================================================================
+     * SETTINGS / PROFILES MODAL
+     * ========================================================================= */
+    function openSettingsModal() {
+      renderSettingsProfiles();
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function renderSettingsProfiles() {
+      document.getElementById('settings-profiles-list').innerHTML = state.users.map(u => {
+        const c = getUserColor(u);
+        return `
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-full ${c.avatar} text-xs font-bold flex items-center justify-center shrink-0">${escapeHtml(u.name.charAt(0).toUpperCase())}</span>
+            <input type="text" value="${escapeHtml(u.name)}"
+              onchange="renameProfile('${u.id}', this.value)"
+              class="flex-1 px-3 py-1.5 text-sm font-medium bg-slate-50 border border-slate-200 rounded-xl outline-none focus:border-indigo-400" />
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renameProfile(id, newName) {
+      const u = getUser(id);
+      if (!u || !newName.trim()) return;
+      u.name = newName.trim();
+      saveState();
+      renderSettingsProfiles();
+      renderAll();
+    }
+
+    function addProfile() {
+      const input = document.getElementById('new-profile-name');
+      const name = input.value.trim();
+      if (!name) return;
+      const color = COLOR_PALETTE[state.users.length % COLOR_PALETTE.length].key;
+      state.users.push({ id: 'u' + Date.now(), name, color });
+      input.value = '';
+      saveState();
+      renderSettingsProfiles();
+      renderAll();
+      showToast(`${name} added!`);
+    }
+
+    function resetDemoData() {
+      state = createSeedData();
+      saveState();
+      closeSettingsModal();
+      renderAll();
+      showToast('Sample data restored');
+    }
+
+    // Boot
+    renderAll();
+  </script>
+</body>
+</html>
