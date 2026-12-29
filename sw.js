@@ -1,8 +1,15 @@
-const CACHE_NAME = 'familyboard-v1.2';
+const CACHE_NAME = 'familyboard-v2.0';
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
+  './css/styles.css',
+  './js/state.js',
+  './js/home.js',
+  './js/board.js',
+  './js/careplan.js',
+  './js/app.js',
+  './js/firebase.js',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png'
