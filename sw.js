@@ -1,5 +1,12 @@
-const CACHE_NAME = 'familyboard-v1.1';
-const ASSETS = ['./', './index.html', './manifest.json'];
+const CACHE_NAME = 'familyboard-v1.2';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
