@@ -1,7 +1,7 @@
 {
   "name": "FamilyBoard",
   "short_name": "FamilyBoard",
-  "description": "Family hub with Jira-like task board and daily kindergarten Betreuungsplan spreadsheet",
+  "description": "Family hub with kindergarten Betreuungsplan, Jira-like task board, and recurring to-do lists",
   "id": "./index.html",
   "start_url": "./index.html",
   "scope": "./",

@@ -1,5 +1,5 @@
 /* =========================================================================
- * HOME SCREEN VIEW
+ * HOME SCREEN VIEW (3-HUB DASHBOARD: FAMILYBOARD, BETREUUNGSPLAN, TO-DOS)
  * ========================================================================= */
 function renderHome() {
   const container = document.getElementById('home-content');
@@ -21,10 +21,7 @@ function renderHome() {
   // Jira / FamilyBoard stats
   const openTickets = state.tickets.filter(t => t.status !== 'Done' && t.type !== 'Subtask');
   const inProgressCount = state.tickets.filter(t => t.status === 'In Progress').length;
-  const overdueTickets = state.tickets.filter(t => {
-    if (t.status === 'Done' || !t.dueDate) return false;
-    return t.dueDate < today;
-  });
+  const overdueTickets = state.tickets.filter(t => t.status !== 'Done' && t.dueDate && t.dueDate < today);
   const blockedCount = state.tickets.filter(t => t.status !== 'Done' && isTicketBlocked(t)).length;
 
   // Upcoming 7-day Betreuungsplan coverage (weekdays only)
@@ -45,10 +42,23 @@ function renderHome() {
     });
     if (dayHasGap && !nextOpenWeekday) nextOpenWeekday = ds;
   });
-
   const coveragePct = weekdaySlotsTotal ? Math.round((weekdaySlotsFilled / weekdaySlotsTotal) * 100) : 0;
 
-  // Urgent / Overdue / Due soon tickets for quick focus
+  // To-Do Lists stats & due items preview
+  const todoStats = getTodoStats();
+  const listsCount = (state.todoLists || []).length;
+  const homeTodoItems = [];
+  (state.todoLists || []).forEach(list => {
+    (list.items || []).forEach(item => {
+      if (!item.done && item.dueDate && item.dueDate <= today) {
+        homeTodoItems.push({ list, item });
+      }
+    });
+  });
+  homeTodoItems.sort((a, b) => (a.item.dueDate || '9999').localeCompare(b.item.dueDate || '9999'));
+  const previewTodos = homeTodoItems.slice(0, 5);
+
+  // Focus Jira tickets
   const focusTickets = state.tickets
     .filter(t => t.status !== 'Done' && t.type !== 'Subtask')
     .sort((a, b) => {
@@ -68,127 +78,177 @@ function renderHome() {
   container.innerHTML = `
     <div class="space-y-6 view-enter">
       <!-- Greeting Banner -->
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-        <div>
-          <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">${escapeHtml(formattedToday)}</p>
-          <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-0.5">
-            ${greeting}, ${escapeHtml(activeUser.name)}
-          </h2>
-          <p class="text-sm text-slate-500 mt-1">Jump into family tasks or plan ${escapeHtml(state.carePlan.childName)}'s daily care schedule.</p>
-        </div>
+      <div>
+        <p class="text-xs font-bold uppercase tracking-wider text-indigo-600">${escapeHtml(formattedToday)}</p>
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 mt-0.5">
+          ${greeting}, ${escapeHtml(activeUser.name)}
+        </h2>
+        <p class="text-sm text-slate-500 mt-1">
+          Your family hub for ${escapeHtml(state.carePlan.childName)}'s pickup plan, project board, and daily to-do lists.
+        </p>
       </div>
 
-      <!-- TWO PRIMARY HUB CARDS -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-        <!-- Card 1: FamilyBoard (Jira-like Organization) -->
-        <div class="group relative bg-white border border-slate-200 hover:border-indigo-300 rounded-3xl p-5 sm:p-6 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-gradient-to-br from-indigo-100/80 to-violet-100/40 pointer-events-none"></div>
+      <!-- THREE PRIMARY HUB CARDS -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+        <!-- Hub 1: Betreuungsplan -->
+        <div class="group relative bg-white border border-slate-200 hover:border-teal-300 rounded-3xl p-5 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden">
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-gradient-to-br from-teal-100/80 to-emerald-100/40 pointer-events-none"></div>
           <div class="relative">
-            <div class="flex items-start justify-between gap-3 mb-4">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+            <div class="flex items-start justify-between gap-2 mb-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-teal-600/20">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                 </svg>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                Kanban &amp; Backlog
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200 whitespace-nowrap">
+                Pickup Plan
               </span>
             </div>
 
-            <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">FamilyBoard</h3>
-            <p class="text-sm text-slate-500 mt-1">
-              Track household projects, epics, subtasks, priorities, and dependencies.
+            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">Betreuungsplan ${escapeHtml(state.carePlan.childName)}</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Drop-off, pick-up, afternoon &amp; bedtime schedule.
             </p>
 
-            <!-- Live Stats Grid -->
-            <div class="grid grid-cols-3 gap-2 mt-5">
-              <div class="bg-slate-50 border border-slate-200/80 rounded-2xl px-3 py-2.5">
-                <div class="text-lg font-extrabold text-slate-900">${openTickets.length}</div>
-                <div class="text-[11px] font-semibold text-slate-500">Open</div>
+            <div class="mt-4 bg-slate-50 border border-slate-200/80 rounded-2xl p-3">
+              <div class="flex items-center justify-between text-[11px] font-bold mb-1.5">
+                <span class="text-slate-600">Next 7d weekdays</span>
+                <span class="${coveragePct === 100 ? 'text-emerald-700' : 'text-teal-700'}">${weekdaySlotsFilled}/${weekdaySlotsTotal} (${coveragePct}%)</span>
               </div>
-              <div class="bg-blue-50/70 border border-blue-200/70 rounded-2xl px-3 py-2.5">
-                <div class="text-lg font-extrabold text-blue-700">${inProgressCount}</div>
-                <div class="text-[11px] font-semibold text-blue-600/80">In Progress</div>
+              <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full rounded-full ${coveragePct === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-teal-500 to-emerald-500'}" style="width:${coveragePct}%"></div>
               </div>
-              <div class="${overdueTickets.length ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50/70 border-emerald-200/70'} border rounded-2xl px-3 py-2.5">
-                <div class="text-lg font-extrabold ${overdueTickets.length ? 'text-rose-700' : 'text-emerald-700'}">${overdueTickets.length}</div>
-                <div class="text-[11px] font-semibold ${overdueTickets.length ? 'text-rose-600/80' : 'text-emerald-600/80'}">Overdue</div>
+              <div class="mt-2 text-[11px] truncate ${nextOpenWeekday ? 'text-amber-700 font-semibold' : 'text-emerald-700 font-semibold'}">
+                ${nextOpenWeekday ? `Next open: ${getWeekdayShortDE(nextOpenWeekday)} ${formatShortDateDE(nextOpenWeekday)}` : 'All upcoming weekdays covered!'}
               </div>
             </div>
-            ${blockedCount ? `<p class="mt-2.5 text-xs font-semibold text-amber-700">⚠ ${blockedCount} ticket${blockedCount === 1 ? '' : 's'} currently blocked by dependencies.</p>` : ''}
           </div>
 
-          <div class="relative flex flex-wrap items-center gap-2 mt-5 pt-4 border-t border-slate-100">
-            <button onclick="switchView('board')" class="flex-1 min-w-[140px] inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-sm font-bold shadow-sm transition-all whitespace-nowrap">
-              Open Board
+          <div class="relative flex items-center gap-2 mt-4 pt-3.5 border-t border-slate-100">
+            <button onclick="switchView('careplan')" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap">
+              <span class="truncate">Open Plan</span>
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
             </button>
-            <button onclick="switchView('backlog')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition-colors whitespace-nowrap">
+            <button onclick="openCareDayModal('${today}')" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors whitespace-nowrap shrink-0">
+              Today
+            </button>
+            <button onclick="openHomeCareDatePicker()" title="Pick a future date" class="p-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 transition-colors shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+            </button>
+            <input id="home-care-date-input" type="date" class="sr-only" onchange="if(this.value){ jumpToCareDate(this.value, true); this.value=''; }" />
+          </div>
+        </div>
+
+        <!-- Hub 2: FamilyBoard (Jira-like) -->
+        <div class="group relative bg-white border border-slate-200 hover:border-indigo-300 rounded-3xl p-5 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden">
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-gradient-to-br from-indigo-100/80 to-violet-100/40 pointer-events-none"></div>
+          <div class="relative">
+            <div class="flex items-start justify-between gap-2 mb-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                </svg>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 whitespace-nowrap">
+                Jira Board
+              </span>
+            </div>
+
+            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">FamilyBoard</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Projects, epics, subtasks &amp; dependencies.
+            </p>
+
+            <div class="grid grid-cols-3 gap-1.5 mt-4">
+              <div class="bg-slate-50 border border-slate-200/80 rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold text-slate-900">${openTickets.length}</div>
+                <div class="text-[10px] font-semibold text-slate-500">Open</div>
+              </div>
+              <div class="bg-blue-50/70 border border-blue-200/70 rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold text-blue-700">${inProgressCount}</div>
+                <div class="text-[10px] font-semibold text-blue-600/80">Active</div>
+              </div>
+              <div class="${overdueTickets.length ? 'bg-rose-50 border-rose-200' : 'bg-emerald-50/70 border-emerald-200/70'} border rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold ${overdueTickets.length ? 'text-rose-700' : 'text-emerald-700'}">${overdueTickets.length}</div>
+                <div class="text-[10px] font-semibold ${overdueTickets.length ? 'text-rose-600/80' : 'text-emerald-600/80'}">Overdue</div>
+              </div>
+            </div>
+            ${blockedCount ? `<p class="mt-2 text-[11px] font-semibold text-amber-700">⚠ ${blockedCount} blocked ticket${blockedCount === 1 ? '' : 's'}</p>` : ''}
+          </div>
+
+          <div class="relative flex items-center gap-2 mt-4 pt-3.5 border-t border-slate-100">
+            <button onclick="switchView('board')" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap">
+              <span class="truncate">Open Board</span>
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+            <button onclick="switchView('backlog')" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors whitespace-nowrap shrink-0">
               Backlog
             </button>
-            <button onclick="openTicketModal()" title="Quick add ticket" class="p-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <button onclick="openTicketModal()" title="New Ticket" class="p-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition-colors shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
               </svg>
             </button>
           </div>
         </div>
 
-        <!-- Card 2: Betreuungsplan (Spreadsheet Overview) -->
-        <div class="group relative bg-white border border-slate-200 hover:border-teal-300 rounded-3xl p-5 sm:p-6 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-gradient-to-br from-teal-100/80 to-emerald-100/40 pointer-events-none"></div>
+        <!-- Hub 3: To-Do Lists & Recurring Tasks -->
+        <div class="group relative bg-white border border-slate-200 hover:border-amber-300 rounded-3xl p-5 shadow-sm hover:shadow-lg transition-all flex flex-col justify-between overflow-hidden">
+          <div class="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-gradient-to-br from-amber-100/80 to-orange-100/40 pointer-events-none"></div>
           <div class="relative">
-            <div class="flex items-start justify-between gap-3 mb-4">
-              <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-600 text-white flex items-center justify-center shadow-md shadow-teal-600/20">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            <div class="flex items-start justify-between gap-2 mb-3.5">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-500 to-orange-500 text-white flex items-center justify-center shadow-md shadow-amber-500/20">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
                 </svg>
               </div>
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
-                Spreadsheet Plan
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                ${listsCount} List${listsCount === 1 ? '' : 's'}
               </span>
             </div>
 
-            <h3 class="text-xl font-extrabold text-slate-900 tracking-tight">Betreuungsplan ${escapeHtml(state.carePlan.childName)}</h3>
-            <p class="text-sm text-slate-500 mt-1">
-              Organize kindergarten drop-off, pick-up, afternoon care, and bedtime for every day.
+            <h3 class="text-lg font-extrabold text-slate-900 tracking-tight">To-Do Lists</h3>
+            <p class="text-xs text-slate-500 mt-1">
+              Checklists, groceries &amp; recurring cleaning tasks.
             </p>
 
-            <!-- Next 7-day coverage bar -->
-            <div class="mt-5 bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5">
-              <div class="flex items-center justify-between text-xs font-bold mb-2">
-                <span class="text-slate-600">Next 7 days coverage (weekdays)</span>
-                <span class="${coveragePct === 100 ? 'text-emerald-700' : 'text-teal-700'}">${weekdaySlotsFilled}/${weekdaySlotsTotal} slots (${coveragePct}%)</span>
+            <div class="grid grid-cols-3 gap-1.5 mt-4">
+              <div class="bg-slate-50 border border-slate-200/80 rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold text-slate-900">${todoStats.activeCount}</div>
+                <div class="text-[10px] font-semibold text-slate-500">Open</div>
               </div>
-              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
-                <div class="h-full rounded-full transition-all ${coveragePct === 100 ? 'bg-emerald-500' : 'bg-gradient-to-r from-teal-500 to-emerald-500'}" style="width:${coveragePct}%"></div>
+              <div class="${todoStats.dueCount ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50/70 border-emerald-200/70'} border rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold ${todoStats.dueCount ? 'text-amber-700' : 'text-emerald-700'}">${todoStats.dueCount}</div>
+                <div class="text-[10px] font-semibold ${todoStats.dueCount ? 'text-amber-700/80' : 'text-emerald-600/80'}">Due Now</div>
               </div>
-              <div class="mt-2.5 text-xs ${nextOpenWeekday ? 'text-amber-700 font-semibold' : 'text-emerald-700 font-semibold'}">
-                ${nextOpenWeekday
-                  ? `Next open weekday: ${getWeekdayShortDE(nextOpenWeekday)} ${formatDateDE(nextOpenWeekday)}`
-                  : 'All upcoming weekday slots are covered!'}
+              <div class="bg-violet-50/70 border border-violet-200/70 rounded-2xl px-2.5 py-2">
+                <div class="text-base font-extrabold text-violet-700">${todoStats.recurringCount}</div>
+                <div class="text-[10px] font-semibold text-violet-600/80">↻ Repeat</div>
               </div>
             </div>
           </div>
 
-          <div class="relative flex items-center gap-2 mt-5 pt-4 border-t border-slate-100">
-            <button onclick="switchView('careplan')" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap">
-              <span class="truncate">Open Spreadsheet</span>
+          <div class="relative flex items-center gap-2 mt-4 pt-3.5 border-t border-slate-100">
+            <button onclick="switchView('todos')" class="flex-1 min-w-0 inline-flex items-center justify-center gap-1 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition-all whitespace-nowrap">
+              <span class="truncate">Open Lists</span>
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
               </svg>
             </button>
-            <button onclick="openCareDayModal('${today}')" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap shrink-0">
-              Plan Today
+            <button onclick="openTodoListModal()" class="px-2.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors whitespace-nowrap shrink-0">
+              + List
             </button>
-            <button onclick="openHomeCareDatePicker()" title="Pick a future date to plan" class="p-2.5 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-700 transition-colors shrink-0">
-              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+            <button onclick="openTodoItemModal()" title="New To-Do Task" class="p-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 transition-colors shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
               </svg>
             </button>
-            <input id="home-care-date-input" type="date" class="sr-only" onchange="if(this.value){ jumpToCareDate(this.value, true); this.value=''; }" />
           </div>
         </div>
       </div>
@@ -200,15 +260,55 @@ function renderHome() {
       </div>
 
       <!-- QUICK FOCUS ROW -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+        <!-- Due To-Dos & Recurring Cleaning (live checkboxes!) -->
+        <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="text-base font-extrabold text-slate-900">Due To-Dos</h3>
+              <p class="text-xs text-slate-500">Check off right from home</p>
+            </div>
+            <button onclick="todoUI.activeListId='__DUE__'; switchView('todos')" class="text-xs font-bold text-amber-600 hover:underline whitespace-nowrap">
+              All lists →
+            </button>
+          </div>
+          ${previewTodos.length ? `
+            <div class="divide-y divide-slate-100">
+              ${previewTodos.map(({ list, item }) => {
+                const lc = getTodoListColor(list.color);
+                const rec = formatRecurrenceLabel(item.recurrence);
+                return `
+                  <div class="py-2.5 flex items-start gap-2.5">
+                    <button type="button" onclick="toggleTodoItemDone('${list.id}', '${item.id}')"
+                      style="border-color:${lc.border};"
+                      class="mt-0.5 w-5 h-5 rounded-full border-2 bg-white hover:scale-105 shrink-0 transition-transform"
+                      title="Mark done"></button>
+                    <button type="button" onclick="openTodoItemModal({ listId: '${list.id}', itemId: '${item.id}' })" class="flex-1 min-w-0 text-left">
+                      <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(item.title)}</div>
+                      <div class="flex items-center gap-1.5 mt-0.5">
+                        <span class="text-[10px] font-bold text-slate-400">${escapeHtml(list.icon)} ${escapeHtml(list.name)}</span>
+                        ${rec ? `<span class="px-1 py-0.2 rounded bg-violet-50 text-violet-700 text-[9px] font-bold">↻ ${escapeHtml(rec)}</span>` : ''}
+                      </div>
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `
+            <div class="py-8 text-center text-xs text-slate-400 font-medium">
+              All due to-dos &amp; cleaning tasks are done! 🎉
+            </div>
+          `}
+        </div>
+
         <!-- Upcoming Betreuungsplan (Next 5 Days) -->
         <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-3.5">
+          <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-base font-extrabold text-slate-900">Next 5 Days</h3>
-              <p class="text-xs text-slate-500">Tap any day to edit assignments</p>
+              <p class="text-xs text-slate-500">Tap any day to edit</p>
             </div>
-            <button onclick="switchView('careplan')" class="text-xs font-bold text-teal-700 hover:underline">
+            <button onclick="switchView('careplan')" class="text-xs font-bold text-teal-700 hover:underline whitespace-nowrap">
               Full plan →
             </button>
           </div>
@@ -220,23 +320,20 @@ function renderHome() {
               const filled = cols.filter(c => !!day[c.id]).length;
               return `
                 <button onclick="openCareDayModal('${ds}')" class="w-full py-2.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 flex items-center justify-between gap-2 text-left transition-colors">
-                  <div class="flex items-center gap-2.5 min-w-0 shrink-0">
-                    <span class="w-8 text-center py-1 rounded-lg text-[11px] font-extrabold ${isToday ? 'bg-indigo-600 text-white' : wk ? 'bg-slate-200 text-slate-600' : 'bg-slate-100 text-slate-700'}">
+                  <div class="flex items-center gap-2 min-w-0 shrink-0">
+                    <span class="w-7 text-center py-0.5 rounded-lg text-[10px] font-extrabold ${isToday ? 'bg-indigo-600 text-white' : wk ? 'bg-slate-200 text-slate-600' : 'bg-slate-100 text-slate-700'}">
                       ${getWeekdayShortDE(ds)}
                     </span>
-                    <div>
-                      <div class="text-xs font-bold text-slate-800">${formatDateDE(ds)}${isToday ? ' · Today' : ''}</div>
-                      ${day.notes ? `<div class="text-[11px] text-slate-400 truncate max-w-[160px]">${escapeHtml(day.notes)}</div>` : ''}
-                    </div>
+                    <div class="text-xs font-bold text-slate-800">${formatShortDateDE(ds)}${isToday ? ' · Today' : ''}</div>
                   </div>
-                  <div class="flex items-center gap-1 flex-wrap justify-end">
-                    ${cols.slice(0, 3).map(col => {
+                  <div class="flex items-center gap-1 justify-end">
+                    ${cols.slice(0, 2).map(col => {
                       const p = getCarePerson(day[col.id]);
-                      if (!p) return `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 text-[10px] font-semibold" title="${escapeHtml(col.label)}: Unassigned">—</span>`;
+                      if (!p) return `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-400 text-[10px] font-semibold">—</span>`;
                       const pc = getCarePillColor(p.color);
-                      return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold" style="background:${pc.bg};color:${pc.text}" title="${escapeHtml(col.label)}: ${escapeHtml(p.name)}">${escapeHtml(p.name.split('-')[0])}</span>`;
+                      return `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold" style="background:${pc.bg};color:${pc.text}">${escapeHtml(p.name.split('-')[0])}</span>`;
                     }).join('')}
-                    <span class="text-[10px] font-bold ml-1 ${filled === cols.length ? 'text-emerald-600' : 'text-slate-400'}">${filled}/${cols.length}</span>
+                    <span class="text-[10px] font-bold ml-0.5 ${filled === cols.length ? 'text-emerald-600' : 'text-slate-400'}">${filled}/${cols.length}</span>
                   </div>
                 </button>
               `;
@@ -244,14 +341,14 @@ function renderHome() {
           </div>
         </div>
 
-        <!-- Focus Tasks (Urgent / Overdue) -->
+        <!-- Focus Tasks (Jira) -->
         <div class="bg-white border border-slate-200 rounded-3xl p-5 shadow-sm">
-          <div class="flex items-center justify-between mb-3.5">
+          <div class="flex items-center justify-between mb-3">
             <div>
               <h3 class="text-base font-extrabold text-slate-900">Focus Tasks</h3>
-              <p class="text-xs text-slate-500">Top overdue &amp; high-priority tickets</p>
+              <p class="text-xs text-slate-500">Top board priorities</p>
             </div>
-            <button onclick="switchView('board')" class="text-xs font-bold text-indigo-600 hover:underline">
+            <button onclick="switchView('board')" class="text-xs font-bold text-indigo-600 hover:underline whitespace-nowrap">
               Full board →
             </button>
           </div>
@@ -260,30 +357,26 @@ function renderHome() {
               ${focusTickets.map(t => {
                 const u = getUser(t.assigneeId);
                 const uc = getUserColor(u);
-                const due = formatDueDate(t.dueDate, t.status);
                 const blocked = isTicketBlocked(t);
                 return `
-                  <button onclick="openTicketModal({ id: '${t.id}' })" class="w-full py-2.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 flex items-center justify-between gap-3 text-left transition-colors">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <span class="w-1.5 h-8 rounded-full shrink-0" style="background:${uc.hex}"></span>
+                  <button onclick="openTicketModal({ id: '${t.id}' })" class="w-full py-2.5 px-2 -mx-2 rounded-xl hover:bg-slate-50 flex items-center justify-between gap-2 text-left transition-colors">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="w-1.5 h-7 rounded-full shrink-0" style="background:${uc.hex}"></span>
                       <div class="min-w-0">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1">
                           <span class="text-[10px] font-bold text-slate-400">${t.id}</span>
-                          ${blocked ? `<span class="px-1 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-bold">Blocked</span>` : ''}
+                          ${blocked ? `<span class="px-1 py-0.2 rounded bg-red-100 text-red-700 text-[9px] font-bold">Blocked</span>` : ''}
                         </div>
-                        <div class="text-sm font-semibold text-slate-800 truncate">${escapeHtml(t.title)}</div>
+                        <div class="text-xs font-semibold text-slate-800 truncate">${escapeHtml(t.title)}</div>
                       </div>
                     </div>
-                    <div class="flex items-center gap-1.5 shrink-0">
-                      ${due ? `<span class="hidden sm:inline px-1.5 py-0.5 rounded-md text-[10px] border ${due.cls}">${due.label}</span>` : ''}
-                      <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border ${getPriorityStyle(t.priority)}">${t.priority}</span>
-                    </div>
+                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold border shrink-0 ${getPriorityStyle(t.priority)}">${t.priority}</span>
                   </button>
                 `;
               }).join('')}
             </div>
           ` : `
-            <div class="py-8 text-center text-sm text-slate-400 font-medium">
+            <div class="py-8 text-center text-xs text-slate-400 font-medium">
               All caught up! No open focus tasks.
             </div>
           `}

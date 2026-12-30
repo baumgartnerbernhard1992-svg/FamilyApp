@@ -2,7 +2,7 @@
  * STATE, CONSTANTS, DATE HELPERS & STORAGE
  * ========================================================================= */
 const STORAGE_KEY = 'familyboard_v1_data';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 const STATUSES = ['To Do', 'In Progress', 'In Review', 'Done'];
 const PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'];
@@ -46,6 +46,18 @@ const DEFAULT_CARE_COLUMNS = [
   { id: 'afternoon', label: 'Nachmittag',      shortLabel: 'Nachmittag' },
   { id: 'bedtime',   label: 'Schlafengehen',   shortLabel: 'Schlafen' },
 ];
+
+const TODO_LIST_COLORS = [
+  { key: 'amber',   label: 'Amber',   bg: '#fef3c7', text: '#92400e', accent: '#f59e0b', border: '#fcd34d', ring: 'border-amber-300', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+  { key: 'emerald', label: 'Emerald', bg: '#d1fae5', text: '#065f46', accent: '#10b981', border: '#6ee7b7', ring: 'border-emerald-300', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+  { key: 'blue',    label: 'Blue',    bg: '#dbeafe', text: '#1e40af', accent: '#3b82f6', border: '#93c5fd', ring: 'border-blue-300', badge: 'bg-blue-100 text-blue-800 border-blue-200' },
+  { key: 'violet',  label: 'Violet',  bg: '#ede9fe', text: '#5b21b6', accent: '#8b5cf6', border: '#c4b5fd', ring: 'border-violet-300', badge: 'bg-violet-100 text-violet-800 border-violet-200' },
+  { key: 'rose',    label: 'Rose',    bg: '#ffe4e6', text: '#9f1239', accent: '#f43f5e', border: '#fda4af', ring: 'border-rose-300', badge: 'bg-rose-100 text-rose-800 border-rose-200' },
+  { key: 'teal',    label: 'Teal',    bg: '#ccfbf1', text: '#115e59', accent: '#14b8a6', border: '#5eead4', ring: 'border-teal-300', badge: 'bg-teal-100 text-teal-800 border-teal-200' },
+  { key: 'slate',   label: 'Slate',   bg: '#e2e8f0', text: '#334155', accent: '#64748b', border: '#cbd5e1', ring: 'border-slate-300', badge: 'bg-slate-100 text-slate-700 border-slate-200' },
+];
+
+const TODO_LIST_ICONS = ['🧹', '🛒', '🎒', '🏠', '✅', '🚗', '💊', '📦', '🌱', '🍳', '🧺', '🎉'];
 
 /* =========================================================================
  * LOCAL TIMEZONE-SAFE DATE HELPERS
@@ -145,6 +157,294 @@ function createDefaultCarePlan() {
       '2026-12-18': { dropOff: 'cp_lisamarie', pickUp: '',             afternoon: '',            bedtime: '',            notes: '' },
     },
   };
+}
+
+/* =========================================================================
+ * TO-DO LISTS & RECURRENCE HELPERS
+ * ========================================================================= */
+function normalizeRecurrence(rec) {
+  if (!rec || typeof rec !== 'object' || !rec.type || rec.type === 'none') {
+    return { type: 'none', interval: 1, daysOfWeek: [], mode: 'schedule' };
+  }
+  const type = ['daily', 'interval', 'weekly', 'monthly'].includes(rec.type) ? rec.type : 'none';
+  const interval = Math.max(1, Math.min(365, parseInt(rec.interval, 10) || 1));
+  const daysOfWeek = Array.isArray(rec.daysOfWeek)
+    ? [...new Set(rec.daysOfWeek.map(Number).filter(n => n >= 0 && n <= 6))].sort((a, b) => a - b)
+    : [];
+  const mode = rec.mode === 'completion' ? 'completion' : 'schedule';
+  return { type, interval, daysOfWeek, mode };
+}
+
+function getNextWeekdayDate(fromDateStr, daysOfWeek, afterToday = true) {
+  const validDays = (daysOfWeek || []).filter(d => d >= 0 && d <= 6);
+  if (!validDays.length) return offsetDate(7, fromDateStr);
+  const start = parseDateStr(fromDateStr);
+  for (let i = 1; i <= 14; i++) {
+    const candidate = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+    if (validDays.includes(candidate.getDay())) {
+      const ds = toDateStr(candidate);
+      if (!afterToday || ds > todayDateStr()) return ds;
+    }
+  }
+  return offsetDate(7, fromDateStr);
+}
+
+function computeNextRecurrenceDate(recurrence, refDateStr = null) {
+  const rec = normalizeRecurrence(recurrence);
+  if (rec.type === 'none') return null;
+
+  const today = todayDateStr();
+  let base = today;
+  if (rec.mode === 'schedule' && refDateStr && refDateStr >= today) {
+    base = refDateStr;
+  }
+
+  if (rec.type === 'daily') {
+    return offsetDate(rec.interval, base);
+  }
+  if (rec.type === 'interval') {
+    return offsetDate(rec.interval, base);
+  }
+  if (rec.type === 'weekly') {
+    if (rec.daysOfWeek.length > 0) {
+      return getNextWeekdayDate(base, rec.daysOfWeek, true);
+    }
+    return offsetDate(rec.interval * 7, base);
+  }
+  if (rec.type === 'monthly') {
+    const d = parseDateStr(base);
+    const targetDay = d.getDate();
+    const targetMonthIndex = d.getMonth() + rec.interval;
+    const year = d.getFullYear() + Math.floor(targetMonthIndex / 12);
+    const month = ((targetMonthIndex % 12) + 12) % 12;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const clampedDay = Math.min(targetDay, daysInMonth);
+    return toDateStr(new Date(year, month, clampedDay));
+  }
+  return null;
+}
+
+function formatRecurrenceLabel(recurrence) {
+  const rec = normalizeRecurrence(recurrence);
+  if (rec.type === 'none') return '';
+  if (rec.type === 'daily') return rec.interval === 1 ? 'Daily' : `Every ${rec.interval}d`;
+  if (rec.type === 'interval') return rec.interval === 1 ? 'Daily' : `Every ${rec.interval} days`;
+  if (rec.type === 'weekly') {
+    if (rec.daysOfWeek.length > 0) {
+      const order = [1, 2, 3, 4, 5, 6, 0]; // Mo..So
+      const sorted = [...rec.daysOfWeek].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      if (sorted.length === 7) return 'Daily';
+      if (sorted.length === 5 && !sorted.includes(0) && !sorted.includes(6)) return 'Weekdays';
+      return sorted.map(d => WEEKDAYS_DE_SHORT[d]).join(', ');
+    }
+    return rec.interval === 1 ? 'Weekly' : `Every ${rec.interval} wks`;
+  }
+  if (rec.type === 'monthly') return rec.interval === 1 ? 'Monthly' : `Every ${rec.interval} mos`;
+  return '';
+}
+
+function getTodoListColor(colorKey) {
+  return TODO_LIST_COLORS.find(c => c.key === colorKey) || TODO_LIST_COLORS[0];
+}
+
+function createDefaultTodoLists() {
+  const today = todayDateStr();
+  const nextWeekday = (targetDow) => {
+    const d = parseDateStr(today);
+    const cur = d.getDay();
+    let diff = (targetDow - cur + 7) % 7;
+    if (diff === 0) return today;
+    return offsetDate(diff, today);
+  };
+
+  return [
+    {
+      id: 'list_cleaning',
+      name: 'Household & Cleaning',
+      icon: '🧹',
+      color: 'amber',
+      createdAt: Date.now(),
+      items: [
+        {
+          id: 'todo_wipe_kitchen',
+          title: 'Wipe kitchen counters & sink',
+          notes: '',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: today,
+          assigneeId: '',
+          priority: 'Medium',
+          recurrence: { type: 'daily', interval: 1, daysOfWeek: [], mode: 'schedule' },
+        },
+        {
+          id: 'todo_vacuum',
+          title: 'Vacuum living room & hallway',
+          notes: 'Remember under the sofa',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: today,
+          assigneeId: '',
+          priority: 'High',
+          recurrence: { type: 'weekly', interval: 1, daysOfWeek: [1, 4], mode: 'schedule' },
+        },
+        {
+          id: 'todo_trash',
+          title: 'Take out trash & recycling',
+          notes: 'Paper & plastic bins',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: nextWeekday(5),
+          assigneeId: '',
+          priority: 'Medium',
+          recurrence: { type: 'weekly', interval: 1, daysOfWeek: [2, 5], mode: 'schedule' },
+        },
+        {
+          id: 'todo_bathroom',
+          title: 'Clean bathroom & toilet',
+          notes: '',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: nextWeekday(6),
+          assigneeId: '',
+          priority: 'Medium',
+          recurrence: { type: 'weekly', interval: 1, daysOfWeek: [6], mode: 'schedule' },
+        },
+        {
+          id: 'todo_bedsheets',
+          title: 'Change bed sheets',
+          notes: 'Wash at 60°C',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: offsetDate(4, today),
+          assigneeId: '',
+          priority: 'Low',
+          recurrence: { type: 'interval', interval: 14, daysOfWeek: [], mode: 'completion' },
+        },
+      ],
+    },
+    {
+      id: 'list_groceries',
+      name: 'Groceries',
+      icon: '🛒',
+      color: 'emerald',
+      createdAt: Date.now() + 1,
+      items: [
+        {
+          id: 'todo_milk',
+          title: 'Milk & oat drink',
+          notes: '',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: today,
+          assigneeId: '',
+          priority: 'Medium',
+          recurrence: { type: 'none', interval: 1, daysOfWeek: [], mode: 'schedule' },
+        },
+        {
+          id: 'todo_fruit',
+          title: 'Fresh fruit & veggies',
+          notes: 'Bananas, apples, cucumbers',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: null,
+          assigneeId: '',
+          priority: 'Low',
+          recurrence: { type: 'none', interval: 1, daysOfWeek: [], mode: 'schedule' },
+        },
+        {
+          id: 'todo_tabs',
+          title: 'Dishwasher tabs',
+          notes: '',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: null,
+          assigneeId: '',
+          priority: 'Low',
+          recurrence: { type: 'none', interval: 1, daysOfWeek: [], mode: 'schedule' },
+        },
+      ],
+    },
+    {
+      id: 'list_vincent',
+      name: 'Vincent',
+      icon: '🎒',
+      color: 'teal',
+      createdAt: Date.now() + 2,
+      items: [
+        {
+          id: 'todo_spare_clothes',
+          title: 'Check & restock spare clothes for KiGa',
+          notes: 'Socks, underwear, pants',
+          done: false,
+          lastCompletedAt: null,
+          nextDueDate: null,
+          dueDate: nextWeekday(1),
+          assigneeId: '',
+          priority: 'Medium',
+          recurrence: { type: 'weekly', interval: 1, daysOfWeek: [1], mode: 'schedule' },
+        },
+      ],
+    },
+  ];
+}
+
+function normalizeTodoLists(rawLists) {
+  if (!Array.isArray(rawLists)) return createDefaultTodoLists();
+  return rawLists
+    .filter(l => l && typeof l === 'object' && l.id)
+    .map(l => ({
+      id: String(l.id),
+      name: typeof l.name === 'string' && l.name.trim() ? l.name.trim() : 'Untitled List',
+      icon: typeof l.icon === 'string' && l.icon ? l.icon : '✅',
+      color: TODO_LIST_COLORS.some(c => c.key === l.color) ? l.color : 'amber',
+      createdAt: Number(l.createdAt) || Date.now(),
+      items: Array.isArray(l.items)
+        ? l.items
+            .filter(it => it && typeof it === 'object' && it.id)
+            .map(it => ({
+              id: String(it.id),
+              title: typeof it.title === 'string' ? it.title : '',
+              notes: typeof it.notes === 'string' ? it.notes : '',
+              done: !!it.done,
+              lastCompletedAt: it.lastCompletedAt || null,
+              nextDueDate: it.nextDueDate || null,
+              dueDate: it.dueDate || null,
+              assigneeId: typeof it.assigneeId === 'string' ? it.assigneeId : '',
+              priority: ['Low', 'Medium', 'High'].includes(it.priority) ? it.priority : 'Medium',
+              recurrence: normalizeRecurrence(it.recurrence),
+            }))
+        : [],
+    }));
+}
+
+function rollOverRecurringTodos(todoLists) {
+  const today = todayDateStr();
+  let changed = false;
+  (todoLists || []).forEach(list => {
+    (list.items || []).forEach(item => {
+      if (
+        item.done &&
+        item.recurrence &&
+        item.recurrence.type !== 'none' &&
+        item.nextDueDate &&
+        today >= item.nextDueDate
+      ) {
+        item.done = false;
+        item.dueDate = item.nextDueDate;
+        item.nextDueDate = null;
+        changed = true;
+      }
+    });
+  });
+  return changed;
 }
 
 function createSeedData() {
@@ -265,6 +565,7 @@ function createSeedData() {
       }
     ],
     carePlan: createDefaultCarePlan(),
+    todoLists: createDefaultTodoLists(),
   };
 }
 
@@ -286,16 +587,19 @@ function normalizeState(raw, { isMigration = false } = {}) {
   const seed = createSeedData();
   if (!raw || typeof raw !== 'object') return seed;
 
-  const hadV2 = raw.schemaVersion && raw.schemaVersion >= SCHEMA_VERSION;
+  const hadCurrentSchema = raw.schemaVersion && raw.schemaVersion >= SCHEMA_VERSION;
   const users = Array.isArray(raw.users) && raw.users.length ? raw.users : seed.users;
   const tickets = Array.isArray(raw.tickets) ? raw.tickets : seed.tickets;
-  const validViews = ['home', 'board', 'backlog', 'careplan'];
+  const validViews = ['home', 'board', 'backlog', 'careplan', 'todos'];
   let currentView = validViews.includes(raw.currentView) ? raw.currentView : 'home';
 
-  // On first upgrade from v1 -> v2, show the new Home screen once
-  if (isMigration && !hadV2) {
+  // On schema upgrade, show the updated Home screen once so new hubs are discoverable
+  if (isMigration && !hadCurrentSchema) {
     currentView = 'home';
   }
+
+  const todoLists = normalizeTodoLists(raw.todoLists);
+  rollOverRecurringTodos(todoLists);
 
   return {
     schemaVersion: SCHEMA_VERSION,
@@ -306,6 +610,7 @@ function normalizeState(raw, { isMigration = false } = {}) {
     users,
     tickets,
     carePlan: normalizeCarePlan(raw.carePlan),
+    todoLists,
   };
 }
 
@@ -377,6 +682,25 @@ function saveCarePlanConfig() {
       people: state.carePlan.people,
     }
   });
+}
+
+function saveTodoLists() {
+  saveState({
+    schemaVersion: SCHEMA_VERSION,
+    todoLists: state.todoLists,
+  });
+}
+
+function getTodoList(listId) {
+  return (state.todoLists || []).find(l => l.id === listId) || null;
+}
+
+function findTodoItem(itemId) {
+  for (const list of (state.todoLists || [])) {
+    const item = (list.items || []).find(it => it.id === itemId);
+    if (item) return { list, item };
+  }
+  return null;
 }
 
 /* =========================================================================
